@@ -152,28 +152,30 @@ float4 main(float4 pos : SV_POSITION, float2 uv : TEXCOORD0) : SV_TARGET
         return outlinedText;
     }
 
-    // Local and pixelated coordinates
+    // Sample all flame fields at the same cell center, including the fade masks.
     float2 localUV = CalculateLocalUV(uv, fireCenter, fireSize / Resolution);
-    float2 pixelatedUV = round(localUV * pixelDivisions) / pixelDivisions;
+    float divisions = max(1.0, round(pixelDivisions));
+    float2 cell = min(floor(saturate(localUV) * divisions), divisions - 1.0);
+    float2 cellUV = (cell + 0.5) / divisions;
 
     // Noises
     float2 gradientOffset = gradientMovementDir * Time;
     float2 voronoiOffset = voronoiMovementDir * Time;
     
-    float gradientNoise = GenerateGradientNoise((pixelatedUV + gradientOffset) * 10);
+    float gradientNoise = GenerateGradientNoise((cellUV + gradientOffset) * 10);
     float voronoiNoise = GenerateVoronoiNoise(
-        pixelatedUV + voronoiOffset,
+        cellUV + voronoiOffset,
         2.0,
         5.0
     );
 
-    float heightGradient = lerp(gradientNoise, pixelatedUV.y, gradientInfluence);
+    float heightGradient = lerp(gradientNoise, cellUV.y, gradientInfluence);
     float cellPattern = lerp(1, voronoiNoise, voronoiInfluence);
     float combinedNoise = cellPattern * heightGradient;
     
     // Apply fade masks
-    float verticalFade = smoothstep(0, 0.75, localUV.y);
-    float radialFade = 1.0 - length(localUV - float2(0.5, 0.5));
+    float verticalFade = smoothstep(0, 0.75, cellUV.y);
+    float radialFade = 1.0 - length(cellUV - float2(0.5, 0.5));
     float combinedMask = verticalFade / 1.5 + radialFade * radialFade;
 
     float4 noiseColor = float4(combinedNoise, combinedNoise, combinedNoise, 1);
